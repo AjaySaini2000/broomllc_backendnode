@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Socket.io Test Client</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body>
+    <div>
+        <h2>Socket.io Test Client</h2>
+        <div id="status">Status: Disconnected</div>
+        <br>
+        <label>JWT Token:</label>
+        <input type="text" id="token" style="width: 300px;">
+        <button id="connect">Connect</button>
+        <br><br>
+        <label>Recipient ID:</label>
+        <input type="text" id="recipient">
+        <br>
+        <label>Message:</label>
+        <input type="text" id="message">
+        <button id="send">Send Message</button>
+        <hr>
+        <h3>Events:</h3>
+        <div id="events"></div>
+    </div>
+
+    <script>
+        let socket;
+        const statusElement = document.getElementById('status');
+        const eventsElement = document.getElementById('events');
+        
+        function addEvent(text) {
+            const time = new Date().toLocaleTimeString();
+            eventsElement.innerHTML = `<div>[${time}] ${text}</div>` + eventsElement.innerHTML;
+        }
+        
+        document.getElementById('connect').addEventListener('click', () => {
+            const token = document.getElementById('token').value;
+            if (!token) {
+                addEvent('Error: No token provided');
+                return;
+            }
+            
+            // Disconnect existing socket if any
+            if (socket) {
+                socket.disconnect();
+            }
+            
+            // Connect with auth token
+            socket = io('http://swopinfo.apponedemo.top/', {
+                auth: { token }
+            });
+            
+            socket.on('connect', () => {
+                statusElement.textContent = 'Status: Connected';
+                addEvent('Connected to server');
+            });
+            
+            socket.on('connect_error', (err) => {
+                statusElement.textContent = 'Status: Connection Error';
+                addEvent(`Connection error: ${err.message}`);
+            });
+            
+            socket.on('disconnect', () => {
+                statusElement.textContent = 'Status: Disconnected';
+                addEvent('Disconnected from server');
+            });
+            
+            socket.on('private_message', (data) => {
+                addEvent(`Received message from ${data.from}: ${data.content} (ID: ${data.id})`);
+            });
+            
+            socket.on('message_sent', (data) => {
+                addEvent(`Message sent successfully (ID: ${data.id})`);
+            });
+        });
+        
+        document.getElementById('send').addEventListener('click', () => {
+            if (!socket || !socket.connected) {
+                addEvent('Error: Not connected');
+                return;
+            }
+            
+            const recipient = document.getElementById('recipient').value;
+            const content = document.getElementById('message').value;
+            
+            if (!recipient || !content) {
+                addEvent('Error: Recipient and message are required');
+                return;
+            }
+            
+            socket.emit('private_message', { 
+                to: recipient, 
+                content 
+            });
+            
+            addEvent(`Sending message to ${recipient}: ${content}`);
+        });
+    </script>
+</body>
+</html>
